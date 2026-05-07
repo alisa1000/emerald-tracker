@@ -1,0 +1,564 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Emerald Q2 — Epic Tracker</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #f5f5f3; color: #1a1a18; padding: 2rem; min-height: 100vh; }
+  .container { max-width: 1100px; margin: 0 auto; }
+
+  /* ── Header ── */
+  .header { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 1.5rem; }
+  h1 { font-size: 20px; font-weight: 600; color: #1a1a18; }
+  .subtitle { font-size: 12px; color: #888780; margin-top: 2px; }
+  .updated { font-size: 12px; color: #888780; }
+
+  /* ── Timeline section ── */
+  .tl-section { background: #fff; border: 0.5px solid #d3d1c7; border-radius: 12px; padding: 1.25rem 1.5rem 1.5rem; margin-bottom: 1.5rem; }
+  .tl-head { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 1.25rem; }
+  .tl-title { font-size: 13px; font-weight: 600; color: #1a1a18; }
+  .tl-subtitle { font-size: 11px; color: #888780; }
+
+  /* bar track */
+  .tl-track-outer { position: relative; height: 68px; margin: 0 12px; margin-bottom: 1.25rem; }
+  .tl-baseline { position: absolute; left: 0; right: 0; top: 30px; height: 2px; background: #e8e6df; border-radius: 99px; }
+  .tl-elapsed   { position: absolute; left: 0; top: 30px; height: 2px; background: #d3d1c7; border-radius: 99px; transition: width .4s; }
+
+  /* today marker */
+  .tl-today-line  { position: absolute; top: 4px; bottom: 0; width: 1.5px; background: #1a1a18; border-radius: 99px; }
+  .tl-today-label { position: absolute; top: 0; font-size: 9px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: #1a1a18; transform: translateX(-50%); white-space: nowrap; }
+
+  /* CC + release markers */
+  .tl-dot  { position: absolute; width: 11px; height: 11px; border-radius: 50%; border: 2px solid; top: 25px; transform: translateX(-50%); background: #fff; z-index: 1; }
+  .tl-cc-lbl  { position: absolute; top: 6px; font-size: 10px; font-weight: 600; transform: translateX(-50%); white-space: nowrap; }
+  .tl-rel-lbl { position: absolute; top: 44px; font-size: 10px; transform: translateX(-50%); white-space: nowrap; color: #888780; }
+
+  /* milestone cards */
+  .ms-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+  .ms-card { border: 0.5px solid #d3d1c7; border-radius: 8px; padding: 0.875rem 1rem; cursor: pointer; transition: border-color .15s, box-shadow .15s; }
+  .ms-card:hover { border-color: #73726c; }
+  .ms-card.ms-past { opacity: 0.6; }
+  .ms-card.ms-final { border-color: #b9d9b0; }
+  .ms-card.ms-active { border-color: #1a1a18 !important; box-shadow: 0 0 0 1px #1a1a18; }
+  .ms-cc-date { font-size: 14px; font-weight: 700; }
+  .ms-rel-date { font-size: 11px; color: #888780; margin-top: 1px; margin-bottom: 10px; }
+  .ms-prog-row { display: flex; align-items: center; gap: 8px; margin-bottom: 5px; }
+  .ms-pct  { font-size: 13px; font-weight: 700; min-width: 34px; }
+  .ms-bbar { flex: 1; height: 4px; background: #e8e6df; border-radius: 99px; overflow: hidden; }
+  .ms-bfill { height: 100%; border-radius: 99px; }
+  .ms-detail { font-size: 11px; color: #73726c; margin-bottom: 8px; }
+  .ms-badge { display: inline-block; font-size: 10px; font-weight: 600; padding: 2px 8px; border-radius: 99px; }
+  .ms-b-past   { background: #f1efe8; color: #73726c; }
+  .ms-b-urgent { background: #FAEEDA; color: #854F0B; }
+  .ms-b-ok     { background: #EAF3DE; color: #3B6D11; }
+  .ms-b-future { background: #E6F1FB; color: #185FA5; }
+
+  /* ── Summary metrics ── */
+  .metrics { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 1.5rem; }
+  .metric { background: #fff; border: 0.5px solid #d3d1c7; border-radius: 10px; padding: 1rem 1.25rem; }
+  .metric .lbl { font-size: 12px; color: #73726c; margin-bottom: 4px; }
+  .metric .val { font-size: 24px; font-weight: 600; color: #1a1a18; }
+  .metric .sub { font-size: 11px; color: #b4b2a9; margin-top: 2px; }
+
+  /* ── Filters ── */
+  .filters { display: flex; gap: 8px; margin-bottom: 1rem; flex-wrap: wrap; align-items: center; }
+  .pill { font-size: 12px; padding: 5px 12px; border-radius: 99px; border: 0.5px solid #b4b2a9; cursor: pointer; background: #fff; color: #73726c; transition: all .15s; user-select: none; }
+  .pill:hover { border-color: #73726c; color: #1a1a18; }
+  .pill.active { background: #1a1a18; color: #fff; border-color: #1a1a18; font-weight: 500; }
+  .pill-count { display: inline-block; background: #e8e6df; color: #5f5e5a; border-radius: 99px; font-size: 10px; padding: 0 5px; margin-left: 2px; font-weight: 600; }
+  .pill.active .pill-count { background: rgba(255,255,255,0.25); color: #fff; }
+
+  /* ── Table ── */
+  .tbl-wrap { background: #fff; border: 0.5px solid #d3d1c7; border-radius: 12px; overflow: hidden; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; table-layout: fixed; }
+  th { font-size: 11px; font-weight: 500; color: #73726c; text-align: left; padding: 10px 14px; background: #f5f5f3; border-bottom: 0.5px solid #d3d1c7; }
+  td { padding: 10px 14px; border-bottom: 0.5px solid #f1efe8; vertical-align: middle; }
+  tr:last-child td { border-bottom: none; }
+  tr:hover td { background: #fafaf8; }
+  .klink { color: #185FA5; font-size: 12px; font-family: 'SF Mono', 'Fira Code', monospace; text-decoration: none; white-space: nowrap; }
+  .klink:hover { text-decoration: underline; }
+  .badge { display: inline-block; font-size: 11px; padding: 3px 9px; border-radius: 99px; font-weight: 500; white-space: nowrap; }
+  .b-todo    { background: #E6F1FB; color: #185FA5; }
+  .b-inprog  { background: #FAEEDA; color: #854F0B; }
+  .b-testing { background: #EAF3DE; color: #3B6D11; }
+  .b-done    { background: #F0F0EE; color: #5f5e5a; }
+  .team-tag { display: inline-block; font-size: 11px; padding: 2px 8px; border-radius: 4px; background: #f1efe8; color: #5f5e5a; border: 0.5px solid #d3d1c7; }
+  .bar-wrap { height: 5px; background: #e8e6df; border-radius: 99px; overflow: hidden; margin-top: 4px; }
+  .bar { height: 100%; border-radius: 99px; }
+  .bar-hi  { background: #1D9E75; }
+  .bar-med { background: #BA7517; }
+  .bar-lo  { background: #b4b2a9; }
+  .pct { font-size: 12px; font-weight: 600; color: #1a1a18; }
+  .tc { font-size: 11px; display: flex; gap: 8px; flex-wrap: wrap; margin-top: 3px; }
+  .tc-d { color: #0F6E56; }
+  .tc-p { color: #854F0B; }
+  .tc-t { color: #888780; }
+  .nodate  { color: #b4b2a9; font-size: 12px; }
+  .overdue { color: #A32D2D; font-weight: 600; font-size: 12px; }
+  .near    { color: #854F0B; font-size: 12px; font-weight: 500; }
+  .okdate  { color: #5f5e5a; font-size: 12px; }
+  .empty   { text-align: center; padding: 2rem; color: #888780; font-size: 13px; }
+  .loading { text-align: center; padding: 3rem; color: #888780; font-size: 13px; }
+  .error-banner { background: #FEF2F2; border: 0.5px solid #FECACA; color: #991B1B; border-radius: 8px; padding: 10px 14px; font-size: 13px; margin-bottom: 1rem; display: none; }
+  col.ck  { width: 80px; }
+  col.cs  { width: auto; }
+  col.ct  { width: 90px; }
+  col.cst { width: 110px; }
+  col.cp  { width: 130px; }
+  col.cd  { width: 75px; }
+  col.cr  { width: 115px; }
+  .release-select { font-size: 11px; font-family: inherit; color: #1a1a18; background: #f5f5f3; border: 0.5px solid #d3d1c7; border-radius: 5px; padding: 3px 6px; width: 100%; cursor: pointer; appearance: none; -webkit-appearance: none; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='%2373726c'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 6px center; padding-right: 18px; }
+  .release-select:focus { outline: none; border-color: #73726c; }
+  .release-select.assigned { background-color: #fff; font-weight: 500; }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <div class="header">
+    <div>
+      <h1>Emerald Q2 — Epic Tracker</h1>
+      <div class="subtitle">1upHealth · Clinical Connect · #emerald-q2</div>
+    </div>
+    <div class="updated" id="updated">Loading…</div>
+  </div>
+
+  <!-- ── Timeline ── -->
+  <div class="tl-section">
+    <div class="tl-head">
+      <span class="tl-title">Q2 Release Timeline</span>
+      <span class="tl-subtitle">All work targets June 12 code complete</span>
+    </div>
+    <div class="tl-track-outer" id="tl-track"></div>
+    <div class="ms-grid" id="ms-grid"></div>
+  </div>
+
+  <!-- ── Summary metrics ── -->
+  <div class="metrics">
+    <div class="metric"><div class="lbl">Total epics</div><div class="val" id="m-total">—</div><div class="sub" id="m-teams">across 4 teams</div></div>
+    <div class="metric"><div class="lbl">In progress</div><div class="val" id="m-ip">—</div><div class="sub">In dev / testing</div></div>
+    <div class="metric"><div class="lbl">To do</div><div class="val" id="m-td">—</div><div class="sub">Not yet started</div></div>
+    <div class="metric"><div class="lbl">Next due</div><div class="val" id="m-due" style="font-size:16px;padding-top:4px">—</div><div class="sub" id="m-due-key"></div></div>
+  </div>
+
+  <div class="error-banner" id="error-banner"></div>
+
+  <!-- ── Filters ── -->
+  <div class="filters">
+    <span class="pill active" data-f="all">All teams</span>
+    <span class="pill" data-f="EM">Emerald</span>
+    <span class="pill" data-f="UI">Core UI</span>
+    <span class="pill" data-f="CA">Core API</span>
+    <span class="pill" data-f="DNA">Core Data</span>
+    <span class="pill" data-f="P2P">P2P</span>
+    <span class="pill" data-f="ne">No epic <span class="pill-count" id="ne-count"></span></span>
+    <span class="pill" data-f="ip" style="margin-left:auto">In progress only</span>
+  </div>
+
+  <!-- ── Table ── -->
+  <div class="tbl-wrap">
+    <table>
+      <colgroup><col class="ck"><col class="cs"><col class="ct"><col class="cst"><col class="cp"><col class="cd"><col class="cr"></colgroup>
+      <thead>
+        <tr>
+          <th>Key</th><th id="col-summary">Epic</th><th>Team</th><th>Status</th><th id="col-progress">% complete</th><th>Due</th><th id="col-release">Release</th>
+        </tr>
+      </thead>
+      <tbody id="tbody">
+        <tr><td colspan="6" class="loading">Fetching epics from Jira…</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+</div><!-- /container -->
+<script>
+// ─── State ───────────────────────────────────────────────
+var allEpics = [];
+var orphanedTickets = [];
+var activeFilter = 'all';
+var activeTrain = null;
+var today = new Date();
+today.setHours(0, 0, 0, 0);
+
+var TEAM_PREFIX = { Emerald: 'EM', 'Core UI': 'UI', 'Core API': 'CA', 'Core Data': 'DNA', P2P: 'P2P' };
+
+// ─── Release milestones ───────────────────────────────────
+// Each milestone has a deployment train label that matches what's set in Jira.
+var MILESTONES = [
+  { train: '26.05',   cc: '2026-04-24', rel: '2026-05-14', label: 'Apr 24',  relLabel: 'Rel. May 14' },
+  { train: '26.05.2', cc: '2026-05-08', rel: '2026-05-28', label: 'May 8',   relLabel: 'Rel. May 28' },
+  { train: '26.06',   cc: '2026-05-29', rel: '2026-06-18', label: 'May 29',  relLabel: 'Rel. Jun 18' },
+  { train: '26.06.2', cc: '2026-06-12', rel: '2026-07-02', label: 'Jun 12',  relLabel: 'Rel. Jul 2', final: true },
+];
+
+// ─── Helpers ─────────────────────────────────────────────
+function parseDate(str) {
+  var p = str.split('-');
+  return new Date(+p[0], +p[1] - 1, +p[2]);
+}
+
+function fmtShort(str) {
+  return parseDate(str).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+}
+
+function daysUntil(str) {
+  return Math.ceil((parseDate(str) - today) / 86400000);
+}
+
+function pct(dn, ip, td) {
+  var total = dn + ip + td;
+  return total ? Math.round(dn / total * 100) : 0;
+}
+
+// ─── Timeline renderer ────────────────────────────────────
+function renderTimeline(epics) {
+  // Timeline spans Apr 1 → Jul 20 for visual breathing room
+  var tlStart = new Date(2026, 3, 1);  // Apr 1
+  var tlEnd   = new Date(2026, 6, 20); // Jul 20
+  var tlSpan  = tlEnd - tlStart;
+
+  function toPos(str) {
+    return ((parseDate(str) - tlStart) / tlSpan * 100).toFixed(2) + '%';
+  }
+  function todayPos() {
+    return ((today - tlStart) / tlSpan * 100).toFixed(2) + '%';
+  }
+
+  // ── Assign epics to milestones by train (manual assignment or due-date fallback) ──
+  var buckets = MILESTONES.map(function() { return []; });
+  epics.forEach(function(e) {
+    var idx = MILESTONES.findIndex(function(m) { return m.train === e.train; });
+    buckets[idx === -1 ? 3 : idx].push(e);
+  });
+
+  // ── Render bar track ──────────────────────────────────
+  var track = document.getElementById('tl-track');
+  var tp = todayPos();
+
+  var html = '<div class="tl-baseline"></div>';
+  html += '<div class="tl-elapsed" style="width:' + tp + '"></div>';
+
+  // Today marker
+  html += '<div class="tl-today-line" style="left:' + tp + '"></div>';
+  html += '<div class="tl-today-label" style="left:' + tp + '">Today</div>';
+
+  // CC + release markers
+  MILESTONES.forEach(function(m, i) {
+    var ccPos  = toPos(m.cc);
+    var relPos = toPos(m.rel);
+    var past   = daysUntil(m.cc) < 0;
+    var color  = past ? '#b4b2a9' : (daysUntil(m.cc) <= 14 ? '#BA7517' : '#185FA5');
+
+    // CC dot + label
+    html += '<div class="tl-dot" style="left:' + ccPos + ';border-color:' + color + ';"></div>';
+    html += '<div class="tl-cc-lbl" style="left:' + ccPos + ';color:' + color + '">CC ' + m.label + '</div>';
+    // Release label
+    html += '<div class="tl-rel-lbl" style="left:' + relPos + '">' + m.relLabel + '</div>';
+  });
+
+  track.innerHTML = html;
+
+  // ── Render milestone cards ─────────────────────────────
+  var grid = document.getElementById('ms-grid');
+  grid.innerHTML = MILESTONES.map(function(m, i) {
+    var group  = buckets[i];
+    var past   = daysUntil(m.cc) < 0;
+    var days   = daysUntil(m.cc);
+    var dnSum  = group.reduce(function(s, e) { return s + e.dn; }, 0);
+    var ipSum  = group.reduce(function(s, e) { return s + e.ip; }, 0);
+    var tdSum  = group.reduce(function(s, e) { return s + e.td; }, 0);
+    var p      = pct(dnSum, ipSum, tdSum);
+    var noTickets = (dnSum + ipSum + tdSum) === 0;
+    var unassigned = (i === 3) ? group.filter(function(e){ return !e.due; }).length : 0;
+
+    // Card color accent
+    var color = past ? '#b4b2a9' : (days <= 14 ? '#BA7517' : '#185FA5');
+    // Progress bar color
+    var barColor = p >= 70 ? '#1D9E75' : p >= 30 ? '#BA7517' : '#b4b2a9';
+
+    // Status badge
+    var badgeCls, badgeTxt;
+    if (past) {
+      badgeCls = 'ms-b-past';
+      badgeTxt = 'Past';
+    } else if (days <= 7) {
+      badgeCls = 'ms-b-urgent';
+      badgeTxt = days === 0 ? 'Today' : days + 'd left';
+    } else if (days <= 21) {
+      badgeCls = 'ms-b-urgent';
+      badgeTxt = days + ' days left';
+    } else {
+      badgeCls = 'ms-b-future';
+      badgeTxt = days + ' days left';
+    }
+
+    // Epic detail line
+    var detailParts = [];
+    if (group.length) detailParts.push(group.length + ' epic' + (group.length !== 1 ? 's' : ''));
+    if (!noTickets)   detailParts.push(dnSum + ' done · ' + ipSum + ' in prog · ' + tdSum + ' to do');
+    var detail = detailParts.join(' · ') || 'No epics assigned';
+
+    var isActive = activeTrain === m.train;
+    return '<div class="ms-card' + (past ? ' ms-past' : '') + (m.final ? ' ms-final' : '') + (isActive ? ' ms-active' : '') + '" data-train="' + m.train + '">' +
+      '<div class="ms-cc-date" style="color:' + color + '">CC ' + m.label + (m.final ? ' ✦' : '') + '</div>' +
+      '<div class="ms-rel-date">' + m.relLabel.replace('Rel. ', 'Est. release ') + '</div>' +
+      '<div class="ms-prog-row">' +
+        '<span class="ms-pct">' + (noTickets ? '—' : p + '%') + '</span>' +
+        '<div class="ms-bbar"><div class="ms-bfill" style="width:' + p + '%;background:' + barColor + '"></div></div>' +
+      '</div>' +
+      '<div class="ms-detail">' + detail + '</div>' +
+      '<span class="ms-badge ' + badgeCls + '">' + badgeTxt + '</span>' +
+    '</div>';
+  }).join('');
+
+  // Attach click-to-filter listeners to each card
+  grid.querySelectorAll('.ms-card').forEach(function(card) {
+    card.addEventListener('click', function() {
+      var train = card.dataset.train;
+      activeTrain = activeTrain === train ? null : train;
+      renderTimeline(allEpics);
+      render(activeFilter);
+    });
+  });
+}
+
+// ─── Table helpers ────────────────────────────────────────
+function progCell(e) {
+  var total = e.dn + e.ip + e.td;
+  if (!total) return '<span style="font-size:11px;color:#b4b2a9">no tickets</span>';
+  var p  = Math.round(e.dn / total * 100);
+  var bc = p >= 70 ? 'bar-hi' : p >= 30 ? 'bar-med' : 'bar-lo';
+  return '<div class="pct">' + p + '%</div>' +
+    '<div class="bar-wrap"><div class="bar ' + bc + '" style="width:' + p + '%"></div></div>' +
+    '<div class="tc">' +
+      '<span class="tc-d">' + e.dn + ' done</span>' +
+      (e.ip ? '<span class="tc-p">' + e.ip + ' in progress</span>' : '') +
+      (e.td ? '<span class="tc-t">' + e.td + ' to do</span>' : '') +
+    '</div>';
+}
+
+function dateCell(d) {
+  if (!d) return '<span class="nodate">—</span>';
+  var dt   = parseDate(d);
+  var diff = Math.ceil((dt - today) / 86400000);
+  var str  = dt.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+  if (diff < 0)   return '<span class="overdue">' + str + ' ⚠</span>';
+  if (diff <= 21) return '<span class="near">' + str + '</span>';
+  return '<span class="okdate">' + str + '</span>';
+}
+
+function stCls(s) {
+  if (s === 'To Do') return 'b-todo';
+  if (s === 'In Development') return 'b-inprog';
+  if (s === 'Done') return 'b-done';
+  return 'b-testing';
+}
+
+function ticketStCls(s) {
+  var l = s.toLowerCase();
+  if (l.includes('done') || l.includes('closed') || l.includes('resolved') || l.includes('complete')) return 'b-done';
+  if (l.includes('progress') || l.includes('development') || l.includes('review') || l.includes('test')) return 'b-inprog';
+  return 'b-todo';
+}
+
+// ─── Metrics ─────────────────────────────────────────────
+function updateMetrics(epics) {
+  var ip    = epics.filter(function(e){ return e.cat === 'ip'; }).length;
+  var td    = epics.filter(function(e){ return e.cat === 'td'; }).length;
+  var teams = new Set(epics.map(function(e){ return e.t; })).size;
+
+  document.getElementById('m-total').textContent = epics.length;
+  document.getElementById('m-ip').textContent = ip;
+  document.getElementById('m-td').textContent = td;
+  document.getElementById('m-teams').textContent = 'across ' + teams + ' team' + (teams !== 1 ? 's' : '');
+
+  var withDue = epics.filter(function(e){ return e.due; }).sort(function(a, b){
+    return parseDate(a.due) - parseDate(b.due);
+  });
+  if (withDue.length) {
+    var next = withDue[0];
+    document.getElementById('m-due').textContent = fmtShort(next.due);
+    document.getElementById('m-due-key').textContent = next.key + ' · ' + next.s.substring(0, 28) + (next.s.length > 28 ? '…' : '');
+  } else {
+    document.getElementById('m-due').textContent = '—';
+    document.getElementById('m-due-key').textContent = 'No due dates set';
+  }
+}
+
+// ─── Release assignment ───────────────────────────────────
+var TRAIN_OPTIONS = [
+  { value: '',        label: '— unset —' },
+  { value: '26.05',   label: '26.05 · Apr 24' },
+  { value: '26.05.2', label: '26.05.2 · May 8' },
+  { value: '26.06',   label: '26.06 · May 29' },
+  { value: '26.06.2', label: '26.06.2 · Jun 12' },
+];
+
+function releaseSelect(epicKey, currentTrain) {
+  var opts = TRAIN_OPTIONS.map(function(o) {
+    var sel = o.value === currentTrain ? ' selected' : '';
+    return '<option value="' + o.value + '"' + sel + '>' + o.label + '</option>';
+  }).join('');
+  var cls = currentTrain ? 'release-select assigned' : 'release-select';
+  return '<select class="' + cls + '" data-key="' + epicKey + '">' + opts + '</select>';
+}
+
+async function handleAssignment(epicKey, train) {
+  await fetch('/api/assignments/' + epicKey, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ train: train || null }),
+  });
+  // Update local state and re-render timeline without a full reload
+  var epic = allEpics.find(function(e) { return e.key === epicKey; });
+  if (epic) epic.train = train || assignTrainFromDue(epic.due);
+  renderTimeline(allEpics);
+}
+
+// Mirror of the server-side bucketing for local state updates
+function assignTrainFromDue(due) {
+  if (!due) return '26.06.2';
+  var CC = [['2026-04-24','26.05'],['2026-05-08','26.05.2'],['2026-05-29','26.06'],['2026-06-12','26.06.2']];
+  for (var i = 0; i < CC.length; i++) {
+    if (due <= CC[i][0]) return CC[i][1];
+  }
+  return '26.06.2';
+}
+
+// ─── Table render ─────────────────────────────────────────
+function render(f) {
+  activeFilter = f;
+  var tbody       = document.getElementById('tbody');
+  var summaryCol  = document.getElementById('col-summary');
+  var progressCol = document.getElementById('col-progress');
+  var releaseCol  = document.getElementById('col-release');
+
+  if (f === 'ne') {
+    summaryCol.textContent  = 'Ticket';
+    progressCol.textContent = 'Status';
+    releaseCol.textContent  = 'Release';
+    var filteredTickets = activeTrain
+      ? orphanedTickets.filter(function(t) { return t.train === activeTrain; })
+      : orphanedTickets;
+    if (!filteredTickets.length) {
+      tbody.innerHTML = '<tr><td colspan="7" class="empty">No tickets match this filter.</td></tr>';
+      return;
+    }
+    tbody.innerHTML = filteredTickets.map(function(t) {
+      return '<tr>' +
+        '<td><a class="klink" href="https://1uphealth.atlassian.net/browse/' + t.key + '" target="_blank">' + t.key + '</a></td>' +
+        '<td style="white-space:normal;line-height:1.5">' + t.s + '</td>' +
+        '<td><span class="team-tag">' + t.t + '</span></td>' +
+        '<td><span class="badge ' + ticketStCls(t.st) + '">' + t.st + '</span></td>' +
+        '<td><span style="font-size:11px;color:#b4b2a9">—</span></td>' +
+        '<td>' + dateCell(t.due) + '</td>' +
+        '<td>' + releaseSelect(t.key, t.train) + '</td>' +
+      '</tr>';
+    }).join('');
+
+    // Attach change listeners
+    tbody.querySelectorAll('.release-select').forEach(function(sel) {
+      sel.addEventListener('change', function() {
+        sel.className = sel.value ? 'release-select assigned' : 'release-select';
+        handleAssignment(sel.dataset.key, sel.value);
+        // Update local orphaned ticket state
+        var ticket = orphanedTickets.find(function(t) { return t.key === sel.dataset.key; });
+        if (ticket) ticket.train = sel.value || assignTrainFromDue(ticket.due);
+      });
+    });
+    return;
+  }
+
+  summaryCol.textContent  = 'Epic';
+  progressCol.textContent = '% complete';
+  releaseCol.textContent  = 'Release';
+  var list = allEpics.filter(function(e) {
+    var passesTeam = (f === 'all') || (f === 'ip' && e.cat === 'ip') || (TEAM_PREFIX[e.t] === f);
+    var passesTrain = !activeTrain || e.train === activeTrain;
+    return passesTeam && passesTrain;
+  });
+  if (!list.length) {
+    tbody.innerHTML = '<tr><td colspan="7" class="empty">No epics match this filter.</td></tr>';
+    return;
+  }
+  tbody.innerHTML = list.map(function(e) {
+    return '<tr>' +
+      '<td><a class="klink" href="https://1uphealth.atlassian.net/browse/' + e.key + '" target="_blank">' + e.key + '</a></td>' +
+      '<td style="white-space:normal;line-height:1.5">' + e.s + '</td>' +
+      '<td><span class="team-tag">' + e.t + '</span></td>' +
+      '<td><span class="badge ' + stCls(e.st) + '">' + e.st + '</span></td>' +
+      '<td>' + progCell(e) + '</td>' +
+      '<td>' + dateCell(e.due) + '</td>' +
+      '<td>' + releaseSelect(e.key, e.train) + '</td>' +
+    '</tr>';
+  }).join('');
+
+  // Attach change listeners to all selects
+  tbody.querySelectorAll('.release-select').forEach(function(sel) {
+    sel.addEventListener('change', function() {
+      sel.className = sel.value ? 'release-select assigned' : 'release-select';
+      handleAssignment(sel.dataset.key, sel.value);
+    });
+  });
+}
+
+// ─── Data loading ─────────────────────────────────────────
+function showError(msg) {
+  var el = document.getElementById('error-banner');
+  el.textContent = 'Could not load Jira data: ' + msg;
+  el.style.display = 'block';
+}
+
+function fmtTime(iso) {
+  var d = new Date(iso);
+  return 'Last updated: ' + d.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' }) +
+    ' at ' + d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+}
+
+async function loadData() {
+  try {
+    var res = await fetch('/api/epics');
+    if (!res.ok) {
+      var body = await res.json().catch(function(){ return { error: res.statusText }; });
+      throw new Error(body.error || res.statusText);
+    }
+    var data = await res.json();
+    allEpics        = data.epics;
+    orphanedTickets = data.orphanedTickets || [];
+
+    document.getElementById('error-banner').style.display = 'none';
+    document.getElementById('updated').textContent = fmtTime(data.updatedAt);
+
+    var neCount = document.getElementById('ne-count');
+    neCount.textContent = orphanedTickets.length || '';
+
+    renderTimeline(allEpics);
+    updateMetrics(allEpics);
+    render(activeFilter);
+  } catch (err) {
+    showError(err.message);
+    document.getElementById('updated').textContent = 'Update failed';
+    if (!allEpics.length) {
+      document.getElementById('tbody').innerHTML =
+        '<tr><td colspan="6" class="empty">Failed to load data. Check the console.</td></tr>';
+    }
+  }
+}
+
+// ─── Event listeners ──────────────────────────────────────
+document.querySelectorAll('.pill').forEach(function(p) {
+  p.addEventListener('click', function() {
+    document.querySelectorAll('.pill').forEach(function(x){ x.classList.remove('active'); });
+    p.classList.add('active');
+    render(p.dataset.f);
+  });
+});
+
+// Initial load + auto-refresh every 5 minutes
+loadData();
+setInterval(loadData, 5 * 60 * 1000);
+</script>
+</body>
+</html>
